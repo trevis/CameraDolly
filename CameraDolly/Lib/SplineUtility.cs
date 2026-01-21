@@ -9,6 +9,107 @@ namespace CameraDolly
     public static class SplineUtility
     {
         /// <summary>
+        /// Squad (Spherical and Quadrangle) interpolation for smooth quaternion curves.
+        /// This is the quaternion equivalent of Catmull-Rom for positions.
+        /// </summary>
+        /// <param name="q0">Quaternion before start (for tangent calculation)</param>
+        /// <param name="q1">Start quaternion</param>
+        /// <param name="q2">End quaternion</param>
+        /// <param name="q3">Quaternion after end (for tangent calculation)</param>
+        /// <param name="t">Interpolation parameter [0, 1]</param>
+        /// <returns>Smoothly interpolated quaternion</returns>
+        public static Quaternion Squad(Quaternion q0, Quaternion q1, Quaternion q2, Quaternion q3, float t)
+        {
+            // Ensure quaternions are in the same hemisphere to avoid long-path interpolation
+            q0 = EnsureSameHemisphere(q1, q0);
+            q2 = EnsureSameHemisphere(q1, q2);
+            q3 = EnsureSameHemisphere(q2, q3);
+
+            // Calculate intermediate control points (squad tangents)
+            Quaternion s1 = CalculateSquadIntermediate(q0, q1, q2);
+            Quaternion s2 = CalculateSquadIntermediate(q1, q2, q3);
+
+            // Perform Squad interpolation: Slerp(Slerp(q1, q2, t), Slerp(s1, s2, t), 2t(1-t))
+            Quaternion slerpQ = Quaternion.Slerp(q1, q2, t);
+            Quaternion slerpS = Quaternion.Slerp(s1, s2, t);
+
+            // The blend factor 2t(1-t) gives maximum influence at t=0.5
+            float blend = 2.0f * t * (1.0f - t);
+            return Quaternion.Slerp(slerpQ, slerpS, blend);
+        }
+
+        /// <summary>
+        /// Calculates the intermediate control point for Squad interpolation.
+        /// </summary>
+        private static Quaternion CalculateSquadIntermediate(Quaternion qPrev, Quaternion qCurr, Quaternion qNext)
+        {
+            // Ensure same hemisphere
+            qPrev = EnsureSameHemisphere(qCurr, qPrev);
+            qNext = EnsureSameHemisphere(qCurr, qNext);
+
+            Quaternion qCurrInv = Quaternion.Inverse(qCurr);
+
+            // Log of the relative rotations
+            Quaternion logPrev = QuaternionLog(qCurrInv * qPrev);
+            Quaternion logNext = QuaternionLog(qCurrInv * qNext);
+
+            // Average and negate, then scale by -1/4
+            Quaternion avg = new Quaternion(
+                -0.25f * (logPrev.X + logNext.X),
+                -0.25f * (logPrev.Y + logNext.Y),
+                -0.25f * (logPrev.Z + logNext.Z),
+                0
+            );
+
+            return Quaternion.Normalize(qCurr * QuaternionExp(avg));
+        }
+
+        /// <summary>
+        /// Ensures quaternion b is in the same hemisphere as quaternion a.
+        /// </summary>
+        private static Quaternion EnsureSameHemisphere(Quaternion a, Quaternion b)
+        {
+            float dot = Quaternion.Dot(a, b);
+            return dot < 0 ? new Quaternion(-b.X, -b.Y, -b.Z, -b.W) : b;
+        }
+
+        /// <summary>
+        /// Quaternion logarithm (returns a pure quaternion).
+        /// </summary>
+        private static Quaternion QuaternionLog(Quaternion q)
+        {
+            q = Quaternion.Normalize(q);
+            float sinAngle = (float)System.Math.Sqrt(q.X * q.X + q.Y * q.Y + q.Z * q.Z);
+
+            if (sinAngle > 0.0001f)
+            {
+                float angle = (float)System.Math.Atan2(sinAngle, q.W);
+                float coeff = angle / sinAngle;
+                return new Quaternion(q.X * coeff, q.Y * coeff, q.Z * coeff, 0);
+            }
+
+            return new Quaternion(q.X, q.Y, q.Z, 0);
+        }
+
+        /// <summary>
+        /// Quaternion exponential (converts pure quaternion back to unit quaternion).
+        /// </summary>
+        private static Quaternion QuaternionExp(Quaternion q)
+        {
+            float angle = (float)System.Math.Sqrt(q.X * q.X + q.Y * q.Y + q.Z * q.Z);
+
+            if (angle > 0.0001f)
+            {
+                float sinAngle = (float)System.Math.Sin(angle);
+                float cosAngle = (float)System.Math.Cos(angle);
+                float coeff = sinAngle / angle;
+                return Quaternion.Normalize(new Quaternion(q.X * coeff, q.Y * coeff, q.Z * coeff, cosAngle));
+            }
+
+            return Quaternion.Identity;
+        }
+
+        /// <summary>
         /// Catmull-Rom spline interpolation between four control points.
         /// </summary>
         /// <param name="p0">First control point (before start)</param>

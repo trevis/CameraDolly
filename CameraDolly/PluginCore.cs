@@ -11,7 +11,7 @@ namespace CameraDolly
     /// <summary>
     /// This is the main plugin class. When your plugin is loaded, Startup() is called, and when it's unloaded Shutdown() is called.
     /// </summary>
-    [FriendlyName("DecalACBindingsTest")]
+    [FriendlyName("Camera Dolly")]
     public class PluginCore : PluginBase
     {
         private static string _assemblyDirectory = null;
@@ -35,12 +35,10 @@ namespace CameraDolly
                         _assemblyDirectory = Environment.CurrentDirectory;
                     }
                 }
+
                 return _assemblyDirectory;
             }
-            set
-            {
-                _assemblyDirectory = value;
-            }
+            set { _assemblyDirectory = value; }
         }
 
         /// <summary>
@@ -81,6 +79,7 @@ namespace CameraDolly
         }
 
         #region logging
+
         /// <summary>
         /// Log an exception to log.txt in the same directory as the plugin.
         /// </summary>
@@ -102,8 +101,11 @@ namespace CameraDolly
 
                 CoreManager.Current.Actions.AddChatText(message, 1);
             }
-            catch { }
+            catch
+            {
+            }
         }
+
         #endregion // logging
     }
 }

@@ -248,6 +248,9 @@ namespace CameraDolly
                     smartBox->viewer.frame.qx = Instance._currentPos->frame.qx;
                     smartBox->viewer.frame.qy = Instance._currentPos->frame.qy;
                     smartBox->viewer.frame.qz = Instance._currentPos->frame.qz;
+
+                    // Force update of the rotation matrix (m_fl2gv) from the quaternion
+                    smartBox->viewer.frame.cache();
                 }
             }
             catch (Exception)

@@ -6,7 +6,7 @@
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
     <OutputPath>..\bin\</OutputPath>
     <PlatformTarget>x86</PlatformTarget>
-    <Version>1.0.0</Version>
+    <Version>1.0.1</Version>
     <LangVersion>14.0</LangVersion>
     <GenerateAssemblyInfo>True</GenerateAssemblyInfo>
     <ProjectGuid>d2a050d4-a93c-4064-b0a4-0e46156ee21a</ProjectGuid>

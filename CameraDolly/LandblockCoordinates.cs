@@ -10,7 +10,7 @@ namespace CameraDolly
     /// - Local Units (LU): Each landblock is 192x192 LU, range [0, 192)
     /// - Compass Units (CU): Global coordinates, range approximately [-102, 102]
     /// - Cell ID format: 0xXXYYTTLL where XX=landblock X, YY=landblock Y, TT=type, LL=landcell
-    /// - Outdoor cells have (cellId & 0xFFFF) < 0x100
+    /// - Outdoor cells have (cellId &amp; 0xFFFF) &lt; 0x100
     /// </summary>
     public static class LandblockCoordinates
     {
@@ -55,6 +55,7 @@ namespace CameraDolly
                 localX += LB_SIZE;
                 lbX--;
             }
+
             while (localX >= LB_SIZE)
             {
                 localX -= LB_SIZE;
@@ -67,6 +68,7 @@ namespace CameraDolly
                 localY += LB_SIZE;
                 lbY--;
             }
+
             while (localY >= LB_SIZE)
             {
                 localY -= LB_SIZE;
@@ -88,6 +90,7 @@ namespace CameraDolly
             // Reconstruct cell ID: 0xXXYY00LL (outdoor format, TT=00, LL=landcell+1)
             pos.objcell_id = (uint)((lbX << 24) | (lbY << 16) | (landcell + 1));
         }
+
         /// <summary>
         /// Converts landblock local Y coordinate to compass NS coordinate.
         /// </summary>
@@ -97,6 +100,7 @@ namespace CameraDolly
             float ns = ((yOffset / 24.0f) + l - 1019.5f) / 10.0f;
             return ns;
         }
+
         /// <summary>
         /// Converts landblock local X coordinate to compass EW coordinate.
         /// </summary>
@@ -106,18 +110,19 @@ namespace CameraDolly
             float ew = ((xOffset / 24.0f) + l - 1019.5f) / 10.0f;
             return ew;
         }
+
         /// <summary>
         /// Converts compass coordinates to a cell ID (landblock + landcell).
         /// </summary>
         public static uint GetLandblockFromCoordinates(float EW, float NS)
         {
-            NS -= 0.5f;
-            EW -= 0.5f;
-            NS *= 10.0f;
-            EW *= 10.0f;
+            // Inverse of LandblockToEW/NS:
+            // ew * 10 = K - 1019.5
+            // K = ew * 10 + 1019.5
+            // basex = floor(K) maps [8B, 8B+8) to [8B, 8B+7] which >> 3 gives B.
 
-            uint basex = (uint)(EW + 0x400);
-            uint basey = (uint)(NS + 0x400);
+            uint basex = (uint)(EW * 10.0f + 1019.5f);
+            uint basey = (uint)(NS * 10.0f + 1019.5f);
 
             byte blockx = (byte)(basex >> 3);
             byte blocky = (byte)(basey >> 3);
@@ -130,6 +135,7 @@ namespace CameraDolly
             int dwCell = (block << 16) | (cell + 1);
             return (uint)dwCell;
         }
+
         /// <summary>
         /// Converts compass NS coordinate to landblock local Y offset.
         /// </summary>
@@ -139,6 +145,7 @@ namespace CameraDolly
             float yOffset = ((ns * 10.0f) - l + 1019.5f) * 24.0f;
             return yOffset;
         }
+
         /// <summary>
         /// Converts compass EW coordinate to landblock local X offset.
         /// </summary>

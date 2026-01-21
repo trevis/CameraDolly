@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -31,7 +32,8 @@ namespace CameraDolly
         public bool DisableUiDuringPlayback { get; set; } = true;
 
         private float _playbackTime = 0f;
-        private DateTime _lastFrameTime;
+
+        private long _lastTick;
 
         /// <summary>
         /// Gets the current playback time in seconds.
@@ -191,7 +193,7 @@ namespace CameraDolly
             }
 
             IsPlaying = true;
-            _lastFrameTime = DateTime.UtcNow;
+            _lastTick = Stopwatch.GetTimestamp();
             _firedCommandFrames.Clear(); // Reset fired commands for new playback
 
             if (CurrentPath.IsReverse)
@@ -310,9 +312,9 @@ namespace CameraDolly
             // Handle Playback
             if (IsPlaying)
             {
-                var now = DateTime.UtcNow;
-                float dt = (float)(now - _lastFrameTime).TotalSeconds;
-                _lastFrameTime = now;
+                long now = Stopwatch.GetTimestamp();
+                float dt = (float)(now - _lastTick) / Stopwatch.Frequency;
+                _lastTick = now;
 
                 if (CurrentPath.IsReverse)
                     _playbackTime -= dt;
@@ -418,12 +420,18 @@ namespace CameraDolly
                     // Convert back to local frame
                     localPos = LocalPosition.FromGlobal(globalPos);
 
-                    // Handle rotation based on item types
-                    var item1 = CurrentPath.Items[i];
-                    var item2 = CurrentPath.Items[i + 1];
+                    // Handle rotation with Squad interpolation for smooth angular velocity
+                    // Use same control point pattern as Catmull-Rom position interpolation
+                    Quaternion r0 = i > 0
+                        ? CurrentPath.Items[i - 1].GetTargetRotation()
+                        : CurrentPath.Items[i].GetTargetRotation();
+                    Quaternion r1 = CurrentPath.Items[i].GetTargetRotation();
+                    Quaternion r2 = CurrentPath.Items[i + 1].GetTargetRotation();
+                    Quaternion r3 = i < CurrentPath.Items.Count - 2
+                        ? CurrentPath.Items[i + 2].GetTargetRotation()
+                        : r2;
 
-                    // Regular interpolation between rotations
-                    rot = Quaternion.Slerp(item1.GetTargetRotation(), item2.GetTargetRotation(), segT);
+                    rot = SplineUtility.Squad(r0, r1, r2, r3, segT);
                     return;
                 }
 
